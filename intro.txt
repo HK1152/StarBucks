@@ -1,0 +1,265 @@
+Project Goal  
+Students have to build a complete full-stack e-commerce application that includes a React frontend, Node.js + Express backend, MongoDB database, JWT authentication, and a full Admin Panel for managing products, users, and orders.
+
+
+
+Technology Stack  
+  MongoDB  —  NoSQL Database – stores products, users, orders
+  Express.js  —  Backend web framework for REST API
+  React JS (Vite)  —  Frontend SPA – UI components and pages
+  Node.js  —  Server runtime environment
+  JWT  —  JSON Web Token – authentication & authorization
+  Redux Toolkit  —  Global cart state management on frontend
+  Mongoose  —  MongoDB ODM – schema and model definitions
+  Axios  —  HTTP client for frontend API calls
+
+
+
+
+User Side Features  
+  1.  Home Page
+•  Products displayed from backend API
+•  Category cards (Electronics, Fashion, etc.)
+•  Featured / Best Seller items section
+•  Responsive hero banner with CTA button
+
+  2.  Products Page
+•  Full product listing from MongoDB via API
+•  Search bar – filter by product name
+•  Category & price range filter
+•  Pagination – display limited products per page
+
+  3.  Product Details Page
+•  Dynamic route: /product/:id
+•  Full product info – image, name, price, description, rating
+•  Add to Cart button (Redux Toolkit dispatch)
+•  Related products section
+
+  4.  Cart Page  (Redux Toolkit)
+•  Cart items from Redux store
+•  Add / Remove items
+•  Increase / Decrease quantity
+•  Total price auto-calculation
+•  Proceed to Checkout button
+
+  5.  Checkout Page
+•  Shipping address form (Name, Phone, Address, City, Pincode)
+•  Order summary – items, subtotal, tax, total
+•  Place Order button – POST /api/orders
+
+  6.  Authentication (Login / Signup)
+•  Signup form – Name, Email, Password
+•  Login form – Email, Password
+•  JWT token stored in localStorage / cookies
+•  Protected routes (cart, checkout, orders)
+
+
+
+Admin Panel  (Important)  
+  Product Management
+•  View all products in a table
+•  Add new product (name, price, category, image, stock)
+•  Edit / Update existing product
+•  Delete product
+
+  User Management
+•  View all registered users
+•  Delete a user account
+•  View user order history
+
+  Order Management
+•  View all placed orders
+•  Update order status: Pending → Processing → Shipped → Delivered
+•  View order details (items, amount, address)
+
+
+
+
+Backend REST API  (Express + MongoDB)  
+
+  Product APIs
+GET    "/api/products"              -> Get all products
+GET    "/api/products/:id"          -> Get single product
+POST   "/api/products "             -> Add product (Admin only)
+PUT    "/api/products/:id "         -> Update product (Admin only)
+DELETE "/api/products/:id"          -> Delete product (Admin only)
+
+  Authentication APIs
+POST   "/api/auth/register"         -> Register new user
+POST   "/api/auth/login"            -> Login, returns JWT token
+
+  Order APIs
+POST   "/api/orders"                -> Place new order (Auth required)
+GET    "/api/orders"                -> Get all orders (Admin only)
+GET    "/api/orders/my"             -> Get logged-in user orders
+PUT    "/api/orders/:id"            -> Update order status (Admin only)
+
+  User APIs (Admin)
+GET    "/api/users"                 -> Get all users (Admin only)
+DELETE "/api/users/:id"             -> Delete user (Admin only)
+
+
+
+
+Project Folder Structure  
+  Frontend  (React – Vite)
+frontend/
+├── src/
+│   ├── components/       (Header, Footer, ProductCard, CartItem)
+│   ├── pages/            (Home, Products, ProductDetails, Cart,
+│   │                      Checkout, Login, Signup)
+│   ├── pages/admin/      (AdminProducts, AdminUsers, AdminOrders)
+│   ├── redux/            (store.js, cartSlice.js, authSlice.js)
+│   ├── services/         (api.js – Axios instance + API calls)
+│   ├── App.jsx
+│   └── main.jsx
+└── package.json
+
+
+
+  Backend  (Node.js + Express)
+backend/
+├── models/
+│   ├── Product.js        (Mongoose product schema)
+│   ├── User.js           (Mongoose user schema)
+│   └── Order.js          (Mongoose order schema)
+├── routes/
+│   ├── productRoutes.js
+│   ├── authRoutes.js
+│   ├── orderRoutes.js
+│   └── userRoutes.js
+├── controllers/
+│   ├── productController.js
+│   ├── authController.js
+│   ├── orderController.js
+│   └── userController.js
+├── middleware/
+│   ├── authMiddleware.js  (JWT verify)
+│   └── adminMiddleware.js (Admin role check)
+├── config/
+│   └── db.js              (MongoDB connection)
+└── server.js
+
+
+
+
+ MongoDB Database Design  (Mongoose Schemas)  
+  Product Schema
+const productSchema = new mongoose.Schema({
+  name:        { type: String,  required: true },
+  price:       { type: Number,  required: true },
+  category:    { type: String,  required: true },
+  image:       { type: String },
+  description: { type: String },
+  stock:       { type: Number,  default: 0 },
+  rating:      { type: Number,  default: 0 },
+}, { timestamps: true });
+
+
+
+
+  User Schema
+const userSchema = new mongoose.Schema({
+  name:     { type: String,  required: true },
+  email:    { type: String,  required: true, unique: true },
+  password: { type: String,  required: true },
+  isAdmin:  { type: Boolean, default: false },
+}, { timestamps: true });
+
+
+  Order Schema
+const orderSchema = new mongoose.Schema({
+  user:          { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  items:         [{ product: ObjectId, qty: Number, price: Number }],
+  totalPrice:    { type: Number },
+  shippingInfo:  { address, city, phone, pincode },
+  status:        { type: String, default: 'Pending' },
+  isPaid:        { type: Boolean, default: false },
+}, { timestamps: true });
+
+
+
+
+  JWT Authentication Flow  
+// 1. User registers / logs in
+// 2. Server generates JWT token
+const token = jwt.sign({ id: user._id, isAdmin: user.isAdmin },
+                        process.env.JWT_SECRET, { expiresIn: '7d' });
+
+// 3. Frontend stores token
+localStorage.setItem('token', token);
+
+// 4. Protected route middleware
+const authMiddleware = (req, res, next) => {
+  const token = req.headers.authorization?.split(' ')[1];
+  const decoded = jwt.verify(token, process.env.JWT_SECRET);
+  req.user = decoded;
+  next();
+};
+
+// 5. Admin middleware
+const adminMiddleware = (req, res, next) => {
+  if (!req.user.isAdmin) return res.status(403).json({ msg: 'Not Admin' });
+  next();
+};
+
+
+
+
+
+  Redux Toolkit – Cart & Auth State  
+// redux/store.js
+import { configureStore } from '@reduxjs/toolkit';
+import cartReducer from './cartSlice';
+import authReducer from './authSlice';
+
+export const store = configureStore({
+  reducer: { cart: cartReducer, auth: authReducer },
+});
+// redux/cartSlice.js – Actions
+reducers: {
+  addToCart:      (state, action) => { /* add / qty++ */ },
+  removeFromCart: (state, action) => { /* filter out */ },
+  updateQuantity: (state, action) => { /* set qty    */ },
+  clearCart:      (state)         => { state.items = []; },
+},
+
+// redux/authSlice.js – Actions
+reducers: {
+  setCredentials: (state, action) => { state.user = action.payload; },
+  logout:         (state)         => { state.user = null; },
+},
+
+
+
+
+
+
+  Bonus Features  (Optional – Extra Marks)  
+•  Payment Integration – Razorpay / Stripe checkout
+•  Image Upload – Cloudinary for product images
+•  Wishlist – Save products to wishlist (per user)
+•  Reviews & Ratings – Users can post product reviews
+•  Search with Debounce – Optimised live search
+•  Dark Mode – CSS variables toggle
+•  Email Notification – Order confirmation email (Nodemailer)
+•  Deployment – Render (backend) + Netlify/Vercel (frontend)
+
+
+
+  Important Instructions  
+•  Use functional components and React Hooks throughout
+•  JWT Authentication is COMPULSORY
+•  Redux Toolkit for cart management is COMPULSORY
+•  All APIs must be connected to MongoDB (not JSON Server)
+•  Admin Panel must have working CRUD for products, users, orders
+•  Responsive design is required for all pages
+•  Maintain clean folder structure as given above
+•  Use .env file for sensitive data (JWT_SECRET, MongoDB URI)
+
+
+IMPORTANT: Backend must use MongoDB. JWT auth and Redux cart are mandatory.  
+
+
+
+
